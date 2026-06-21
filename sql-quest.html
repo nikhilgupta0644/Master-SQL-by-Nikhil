@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SQL Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#161A2E;
+    --surface:#1F2541;
+    --surface-2:#262C4D;
+    --surface-3:#2E3560;
+    --border:#343B61;
+    --gold:#E8B339;
+    --gold-dim:#a3812f;
+    --teal:#4FD1C5;
+    --coral:#E8536B;
+    --green:#6BCB77;
+    --text:#EDEEF5;
+    --text-muted:#8B91B0;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(circle at 20% 0%, #1c2240 0%, #12152a 55%, #0e1122 100%);
+    color:var(--text);
+    font-family:var(--font-body);
+    min-height:100vh;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{max-width:720px;margin:0 auto;padding:14px 14px 60px;}
+
+  /* ---------- Header ---------- */
+  .topbar{
+    display:flex;align-items:center;gap:12px;
+    background:linear-gradient(135deg,var(--surface) 0%,var(--surface-2) 100%);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:12px 14px;
+    margin-bottom:14px;
+  }
+  .level-gem{
+    flex-shrink:0;
+    width:50px;height:50px;
+    background:conic-gradient(from 180deg, var(--gold), #fff3cf, var(--gold));
+    clip-path:polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-display);font-weight:700;color:#3a2c05;font-size:18px;
+  }
+  .player-info{flex:1;min-width:0;}
+  .player-name-row{display:flex;align-items:baseline;gap:8px;}
+  .player-name{font-family:var(--font-display);font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .player-title{font-size:11px;color:var(--gold);font-weight:600;letter-spacing:.02em;white-space:nowrap;}
+  .xp-track{
+    margin-top:6px;height:8px;border-radius:5px;background:var(--surface-3);
+    overflow:hidden;border:1px solid var(--border);
+  }
+  .xp-fill{height:100%;background:linear-gradient(90deg,var(--gold-dim),var(--gold));transition:width .5s ease;}
+  .xp-label{font-size:10px;color:var(--text-muted);margin-top:3px;font-family:var(--font-mono);}
+  .conn-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .conn-dot.local{background:var(--text-muted);}
+  .conn-dot.live{background:var(--green);box-shadow:0 0 8px var(--green);}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tab-btn{
+    flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text-muted);font-family:var(--font-display);
+    font-weight:600;font-size:13px;cursor:pointer;transition:.15s;
+  }
+  .tab-btn.active{background:var(--surface-3);color:var(--text);border-color:var(--teal);}
+
+  /* ---------- Quest Map ---------- */
+  .tier-path{position:relative;padding-left:28px;}
+  .tier-path::before{
+    content:'';position:absolute;left:13px;top:10px;bottom:10px;width:2px;
+    background:linear-gradient(var(--border),var(--border));
+  }
+  .tier-node{
+    position:relative;margin-bottom:14px;border:1px solid var(--border);
+    background:var(--surface);border-radius:14px;padding:14px;cursor:pointer;
+    transition:.15s;
+  }
+  .tier-node:active{transform:scale(.98);}
+  .tier-node.locked{opacity:.5;cursor:default;}
+  .tier-node.current{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset, 0 0 16px -4px var(--gold);}
+  .tier-dot{
+    position:absolute;left:-28px;top:18px;width:26px;height:26px;border-radius:50%;
+    background:var(--surface-2);border:2px solid var(--border);
+    display:flex;align-items:center;justify-content:center;font-size:13px;
+  }
+  .tier-node.complete .tier-dot{background:var(--green);border-color:var(--green);}
+  .tier-node.current .tier-dot{background:var(--gold);border-color:var(--gold);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(232,179,57,.5);}50%{box-shadow:0 0 0 6px rgba(232,179,57,0);}}
+  .tier-head{display:flex;align-items:center;gap:10px;}
+  .tier-icon{font-size:22px;}
+  .tier-title{font-family:var(--font-display);font-weight:600;font-size:15px;}
+  .tier-sub{font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .tier-progress{font-size:11px;color:var(--teal);margin-top:6px;font-family:var(--font-mono);}
+  .tier-locked-tag{font-size:10px;color:var(--text-muted);margin-top:6px;font-family:var(--font-mono);}
+
+  /* ---------- Challenge list within tier ---------- */
+  .back-link{color:var(--teal);font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;margin-bottom:14px;font-weight:600;}
+  .chal-card{
+    border:1px solid var(--border);background:var(--surface);border-radius:12px;
+    padding:12px 14px;margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:10px;
+  }
+  .chal-card.solved{border-color:var(--green);}
+  .chal-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-size:12px;}
+  .chal-card.solved .chal-check{background:var(--green);border-color:var(--green);}
+  .chal-card-body{flex:1;min-width:0;}
+  .chal-card-title{font-size:13px;font-weight:600;}
+  .chal-card-xp{font-size:11px;color:var(--gold);font-family:var(--font-mono);margin-top:2px;}
+
+  /* ---------- Challenge workspace ---------- */
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;}
+  .panel-title{font-family:var(--font-display);font-weight:600;font-size:13px;color:var(--teal);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em;}
+  .prompt-text{font-size:14.5px;line-height:1.5;}
+  .schema-toggle{font-size:12px;color:var(--teal);cursor:pointer;font-weight:600;margin-top:10px;display:inline-block;}
+  .schema-table{margin-top:10px;font-family:var(--font-mono);font-size:11px;}
+  .schema-table-name{color:var(--gold);font-weight:600;margin-top:8px;}
+  .schema-cols{color:var(--text-muted);}
+  .sample-row{color:var(--text-muted);opacity:.8;}
+
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+  .chip{
+    background:var(--surface-3);border:1px solid var(--border);color:var(--teal);
+    font-family:var(--font-mono);font-size:11.5px;padding:5px 9px;border-radius:7px;cursor:pointer;
+  }
+  textarea#editor{
+    width:100%;min-height:110px;background:#0f1224;color:var(--text);
+    border:1px solid var(--border);border-radius:10px;padding:12px;
+    font-family:var(--font-mono);font-size:14px;resize:vertical;line-height:1.5;
+  }
+  textarea#editor:focus{outline:none;border-color:var(--teal);}
+  .editor-actions{display:flex;gap:8px;margin-top:10px;}
+  .btn{
+    border:none;border-radius:10px;padding:11px 16px;font-family:var(--font-display);
+    font-weight:600;font-size:13.5px;cursor:pointer;flex:1;
+  }
+  .btn-run{background:var(--teal);color:#0b1d1c;}
+  .btn-hint{background:var(--surface-3);color:var(--gold);border:1px solid var(--border);flex:0 0 auto;}
+  .btn:active{transform:scale(.97);}
+
+  .result-box{margin-top:12px;}
+  .feedback{padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:10px;}
+  .feedback.ok{background:rgba(107,203,119,.12);color:var(--green);border:1px solid var(--green);}
+  .feedback.bad{background:rgba(232,83,107,.12);color:var(--coral);border:1px solid var(--coral);}
+  .res-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;}
+  table.res-table{border-collapse:collapse;width:100%;font-family:var(--font-mono);font-size:12px;}
+  table.res-table th{background:var(--surface-3);color:var(--teal);text-align:left;padding:7px 10px;white-space:nowrap;}
+  table.res-table td{padding:6px 10px;border-top:1px solid var(--border);white-space:nowrap;}
+  .hint-box{background:rgba(232,179,57,.08);border:1px solid var(--gold-dim);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px;color:var(--gold);}
+  .next-btn{margin-top:12px;width:100%;background:var(--gold);color:#3a2c05;}
+
+  /* ---------- Leaderboard ---------- */
+  .lb-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:8px;}
+  .lb-rank{font-family:var(--font-display);font-weight:700;color:var(--gold);width:24px;text-align:center;}
+  .lb-name{font-weight:600;font-size:14px;flex:1;}
+  .lb-sub{font-size:11px;color:var(--text-muted);}
+  .lb-xp{font-family:var(--font-mono);color:var(--teal);font-size:13px;}
+  .you-tag{font-size:10px;background:var(--teal);color:#0b1d1c;padding:1px 6px;border-radius:6px;margin-left:6px;font-weight:700;}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(10,12,24,.85);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  .modal-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:26px 22px;max-width:360px;width:100%;text-align:center;}
+  .modal-title{font-family:var(--font-display);font-size:22px;font-weight:700;}
+  .modal-sub{color:var(--text-muted);font-size:13px;margin-top:6px;margin-bottom:18px;}
+  .modal-input{
+    width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);
+    background:#0f1224;color:var(--text);font-size:15px;text-align:center;margin-bottom:12px;
+  }
+  .modal-input:focus{outline:none;border-color:var(--teal);}
+
+  .badge-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+  .badge-pill{background:var(--surface-3);border:1px solid var(--gold-dim);color:var(--gold);font-size:11px;padding:4px 9px;border-radius:8px;font-family:var(--font-mono);}
+
+  .toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:var(--surface-3);border:1px solid var(--gold);color:var(--gold);
+    padding:10px 18px;border-radius:10px;font-family:var(--font-display);font-weight:600;font-size:13px;
+    z-index:60;opacity:0;transition:opacity .3s, transform .3s;pointer-events:none;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
+
+  .banner{font-size:11.5px;text-align:center;padding:7px;border-radius:8px;margin-bottom:12px;font-family:var(--font-mono);}
+  .banner.local{background:rgba(139,145,176,.12);color:var(--text-muted);}
+  .banner.live{background:rgba(107,203,119,.12);color:var(--green);}
+
+  @media (prefers-reduced-motion: reduce){.tier-node.current .tier-dot{animation:none;}}
+</style>
+</head>
+<body>
+<div id="app"><div style="text-align:center;padding:60px 0;color:var(--text-muted);font-family:var(--font-mono);">Loading SQL Quest…</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+/* ============================== CONFIG ============================== */
+// Paste your Firebase config object here once you have it. Until then, the app
+// runs in local mode (fully playable, just no cross-device sync / leaderboard).
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBcMY0pR9B4fSImq88V7G8VhZtX_iLha7M",
+  authDomain: "sql-quest-33776.firebaseapp.com",
+  projectId: "sql-quest-33776",
+  storageBucket: "sql-quest-33776.firebasestorage.app",
+  messagingSenderId: "932359088567",
+  appId: "1:932359088567:web:d0b174434a99cfb8c9a032"
+};
+const FIREBASE_READY = FIREBASE_CONFIG.apiKey !== "PASTE_YOUR_KEY_HERE";
+</script>
+<script>
+/* ============================== DATABASES ============================== */
+const DATABASES = {
+  bookstore: {
+    name: "The Bookstore",
+    icon: "📚",
+    schemaSql: `
+      CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT, country TEXT, birth_year INTEGER);
+      INSERT INTO authors VALUES
+        (1,'J.K. Rowling','UK',1965),(2,'George Orwell','UK',1903),(3,'Agatha Christie','UK',1890),
+        (4,'Haruki Murakami','Japan',1949),(5,'Chimamanda Ngozi Adichie','Nigeria',1977),
+        (6,'Gabriel Garcia Marquez','Colombia',1927),(7,'Toni Morrison','USA',1931),
+        (8,'Stephen King','USA',1947),(9,'Jane Austen','UK',1775),(10,'R.K. Narayan','India',1906);
+
+      CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, author_id INTEGER, genre TEXT, price REAL, published_year INTEGER, stock INTEGER);
+      INSERT INTO books VALUES
+        (1,'Harry Potter and the Sorcerers Stone',1,'Fantasy',14.99,1997,32),
+        (2,'1984',2,'Dystopian',9.99,1949,50),
+        (3,'Animal Farm',2,'Dystopian',7.99,1945,40),
+        (4,'Murder on the Orient Express',3,'Mystery',11.50,1934,18),
+        (5,'And Then There Were None',3,'Mystery',10.00,1939,22),
+        (6,'Norwegian Wood',4,'Literary Fiction',13.25,1987,15),
+        (7,'Kafka on the Shore',4,'Literary Fiction',15.75,2002,12),
+        (8,'Half of a Yellow Sun',5,'Historical Fiction',16.00,2006,9),
+        (9,'Americanah',5,'Literary Fiction',14.50,2013,20),
+        (10,'One Hundred Years of Solitude',6,'Magical Realism',18.00,1967,8),
+        (11,'Love in the Time of Cholera',6,'Romance',17.25,1985,11),
+        (12,'Beloved',7,'Literary Fiction',13.99,1987,14),
+        (13,'Song of Solomon',7,'Literary Fiction',12.75,1977,6),
+        (14,'The Shining',8,'Horror',9.50,1977,28),
+        (15,'It',8,'Horror',19.99,1986,17),
+        (16,'Pride and Prejudice',9,'Classic',8.99,1813,45),
+        (17,'Sense and Sensibility',9,'Classic',8.50,1811,19),
+        (18,'Swami and Friends',10,'Classic',6.99,1935,13),
+        (19,'The Guide',10,'Classic',7.50,1958,10),
+        (20,'Harry Potter and the Chamber of Secrets',1,'Fantasy',15.99,1998,27);
+    `,
+    tables: [
+      {name:'authors', cols:'id, name, country, birth_year'},
+      {name:'books', cols:'id, title, author_id, genre, price, published_year, stock'},
+    ]
+  },
+  ecommerce: {
+    name: "ShopSphere",
+    icon: "🛒",
+    schemaSql: `
+      CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, signup_date TEXT);
+      INSERT INTO customers VALUES
+        (1,'Aarav Sharma','Delhi','2023-01-15'),(2,'Priya Patel','Mumbai','2023-02-20'),
+        (3,'Rohan Mehta','Bangalore','2023-03-05'),(4,'Sneha Gupta','Delhi','2023-03-22'),
+        (5,'Vikram Singh','Pune','2023-04-10'),(6,'Ananya Rao','Bangalore','2023-05-01'),
+        (7,'Kabir Khan','Mumbai','2023-05-18'),(8,'Ishita Joshi','Delhi','2023-06-09');
+
+      CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price REAL);
+      INSERT INTO products VALUES
+        (1,'Wireless Mouse','Electronics',699),(2,'Mechanical Keyboard','Electronics',2499),
+        (3,'USB-C Cable','Electronics',299),(4,'Laptop Stand','Electronics',1199),
+        (5,'Yoga Mat','Fitness',899),(6,'Dumbbell Set','Fitness',1999),
+        (7,'Resistance Bands','Fitness',449),(8,'Running Shoes','Fitness',2999),
+        (9,'Notebook Set','Stationery',199),(10,'Fountain Pen','Stationery',349),
+        (11,'Desk Organizer','Stationery',599),(12,'Backpack','Accessories',1599),
+        (13,'Water Bottle','Accessories',399),(14,'Sunglasses','Accessories',999);
+
+      CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, order_date TEXT, status TEXT);
+      INSERT INTO orders VALUES
+        (1,1,'2024-01-05','Delivered'),(2,2,'2024-01-08','Delivered'),(3,1,'2024-01-20','Delivered'),
+        (4,3,'2024-02-02','Cancelled'),(5,4,'2024-02-10','Delivered'),(6,5,'2024-02-15','Pending'),
+        (7,2,'2024-03-01','Delivered'),(8,6,'2024-03-05','Delivered'),(9,7,'2024-03-12','Pending'),
+        (10,1,'2024-03-18','Delivered'),(11,8,'2024-03-25','Cancelled'),(12,3,'2024-04-02','Delivered');
+
+      CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER);
+      INSERT INTO order_items VALUES
+        (1,1,1,2),(2,1,3,1),(3,2,2,1),(4,3,5,1),(5,3,7,2),
+        (6,5,8,1),(7,6,9,3),(8,7,2,1),(9,7,4,1),(10,8,12,1),
+        (11,9,13,2),(12,10,1,1),(13,10,14,1),(14,12,6,1);
+    `,
+    tables: [
+      {name:'customers', cols:'id, name, city, signup_date'},
+      {name:'products', cols:'id, name, category, price'},
+      {name:'orders', cols:'id, customer_id, order_date, status'},
+      {name:'order_items', cols:'id, order_id, product_id, quantity'},
+    ]
+  }
+};
+
+/* ============================== TIERS / CURRICULUM ============================== */
+const TIERS = [
+  {
+    id:1, key:'novice', title:'Tier 1 · Novice', icon:'🌱', db:'bookstore',
+    blurb:'Filtering, sorting & the basics',
+    challenges:[
+      {id:'t1c1', title:'See the whole catalog', prompt:"The store owner wants to see the entire books catalog — every column, every row.",
+        solution:"SELECT * FROM books;", orderMatters:false, xp:15,
+        hints:["You don't need any filtering here.","SELECT * grabs every column.","Try: SELECT * FROM books;"]},
+      {id:'t1c2', title:'Pricier picks', prompt:"Find the title and price of every book that costs more than $15.",
+        solution:"SELECT title, price FROM books WHERE price > 15;", orderMatters:false, xp:20,
+        hints:["You only need two columns: title and price.","WHERE filters rows by a condition.","Try: SELECT title, price FROM books WHERE price > 15;"]},
+      {id:'t1c3', title:'Cheapest first', prompt:"List every book's title and price, ordered from cheapest to most expensive.",
+        solution:"SELECT title, price FROM books ORDER BY price ASC;", orderMatters:true, xp:20,
+        hints:["ORDER BY controls the sort order.","ASC = ascending (low to high), and it's the default.","Try: SELECT title, price FROM books ORDER BY price ASC;"]},
+      {id:'t1c4', title:'Top 5 splurge picks', prompt:"Feature the 5 most expensive books on the homepage: title and price, priciest first, only 5 results.",
+        solution:"SELECT title, price FROM books ORDER BY price DESC LIMIT 5;", orderMatters:true, xp:25,
+        hints:["Sort by price descending first.","LIMIT caps how many rows come back.","Try: SELECT title, price FROM books ORDER BY price DESC LIMIT 5;"]},
+      {id:'t1c5', title:'Wizarding search', prompt:"Find all books with 'Harry Potter' anywhere in the title.",
+        solution:"SELECT * FROM books WHERE title LIKE '%Harry Potter%';", orderMatters:false, xp:20,
+        hints:["LIKE matches partial text patterns.","% is a wildcard for 'anything, including nothing'.","Try: SELECT * FROM books WHERE title LIKE '%Harry Potter%';"]},
+      {id:'t1c6', title:'Spooky & suspenseful', prompt:"Find every book that's either Mystery or Horror genre.",
+        solution:"SELECT * FROM books WHERE genre IN ('Mystery','Horror');", orderMatters:false, xp:20,
+        hints:["IN lets you match against a list of values.","List both genre names inside the parentheses, comma-separated.","Try: SELECT * FROM books WHERE genre IN ('Mystery', 'Horror');"]},
+    ]
+  },
+  {
+    id:2, key:'apprentice', title:'Tier 2 · Apprentice', icon:'⚒️', db:'ecommerce',
+    blurb:'GROUP BY, aggregates & HAVING',
+    challenges:[
+      {id:'t2c1', title:'Category headcount', prompt:"How many products are there in each category? Show category and the count.",
+        solution:"SELECT category, COUNT(*) FROM products GROUP BY category;", orderMatters:false, xp:20,
+        hints:["COUNT(*) counts rows in a group.","GROUP BY groups rows that share the same category.","Try: SELECT category, COUNT(*) FROM products GROUP BY category;"]},
+      {id:'t2c2', title:'Average price tag', prompt:"Find the average price of products within each category.",
+        solution:"SELECT category, AVG(price) FROM products GROUP BY category;", orderMatters:false, xp:25,
+        hints:["AVG() computes a mean.","Group by category just like before.","Try: SELECT category, AVG(price) FROM products GROUP BY category;"]},
+      {id:'t2c3', title:'Order status breakdown', prompt:"How many orders fall into each status (Delivered, Pending, Cancelled)?",
+        solution:"SELECT status, COUNT(*) FROM orders GROUP BY status;", orderMatters:false, xp:20,
+        hints:["Same pattern as category headcount, different table.","GROUP BY status.","Try: SELECT status, COUNT(*) FROM orders GROUP BY status;"]},
+      {id:'t2c4', title:'Big categories only', prompt:"Find categories that have more than 3 products in them.",
+        solution:"SELECT category, COUNT(*) FROM products GROUP BY category HAVING COUNT(*) > 3;", orderMatters:false, xp:30,
+        hints:["HAVING filters groups — WHERE can't do this because the count doesn't exist until after grouping.","Filter on COUNT(*) > 3.","Try: SELECT category, COUNT(*) FROM products GROUP BY category HAVING COUNT(*) > 3;"]},
+      {id:'t2c5', title:'Price extremes', prompt:"Find the cheapest and the most expensive product price overall — one row, two columns, no grouping needed.",
+        solution:"SELECT MIN(price), MAX(price) FROM products;", orderMatters:false, xp:20,
+        hints:["MIN() and MAX() work on the whole table when there's no GROUP BY.","You can call both in the same SELECT.","Try: SELECT MIN(price), MAX(price) FROM products;"]},
+      {id:'t2c6', title:'Customers by city', prompt:"Count how many customers signed up from each city.",
+        solution:"SELECT city, COUNT(*) FROM customers GROUP BY city;", orderMatters:false, xp:20,
+        hints:["Same GROUP BY + COUNT pattern again — repetition builds muscle memory.","Group by city.","Try: SELECT city, COUNT(*) FROM customers GROUP BY city;"]},
+    ]
+  },
+  {id:3, key:'journeyman', title:'Tier 3 · Journeyman', icon:'🗡️', blurb:'JOINs & subqueries', locked:true, comingSoon:true},
+  {id:4, key:'adept', title:'Tier 4 · Adept', icon:'🔮', blurb:'CTEs & window functions', locked:true, comingSoon:true},
+  {id:5, key:'expert', title:'Tier 5 · Expert', icon:'⚡', blurb:'Recursive CTEs & optimization', locked:true, comingSoon:true},
+  {id:6, key:'grandmaster', title:'Tier 6 · Grandmaster', icon:'👑', blurb:'Boss battles — real-world projects', locked:true, comingSoon:true},
+];
+
+const BADGE_DEFS = {
+  first_blood:{name:'First Query', icon:'🏅', desc:'Solved your first challenge'},
+  tier1_complete:{name:'Novice Graduate', icon:'📖', desc:'Cleared Tier 1'},
+  tier2_complete:{name:'Apprentice Graduate', icon:'⚒️', desc:'Cleared Tier 2'},
+  no_hints:{name:'Sharp Mind', icon:'🧠', desc:'Solved a challenge with zero hints'},
+  comeback:{name:'Persistent', icon:'💪', desc:'Solved after 3+ failed attempts'},
+};
+
+/* ============================== STATE ============================== */
+let state = {
+  view:'loading',          // loading | map | tier | challenge | leaderboard
+  playerName:null,
+  xp:0,
+  badges:[],
+  completed:{},            // challengeId -> true
+  activeTierId:null,
+  activeChallenge:null,
+  hintsUsedFor:{},          // challengeId -> count
+  failCountFor:{},          // challengeId -> count
+  schemaOpen:false,
+  lastResult:null,          // {ok, message, columns, rows}
+  dbInstances:{},
+  sqlJsLoaded:false,
+  leaderboard:[],
+  firebaseLive:false,
+};
+
+function xpForLevel(level){ return (level-1)*100; }
+function levelFromXp(xp){ return Math.floor(xp/100)+1; }
+function titleForLevel(level){
+  if(level>=11) return 'SQL Grandmaster';
+  if(level>=8) return 'Query Architect';
+  if(level>=5) return 'Join Master';
+  if(level>=3) return 'Query Apprentice';
+  return 'SQL Novice';
+}
+function tierComplete(tier){
+  if(!tier.challenges) return false;
+  return tier.challenges.every(c=>state.completed[c.id]);
+}
+function tierProgress(tier){
+  if(!tier.challenges) return [0,0];
+  const done = tier.challenges.filter(c=>state.completed[c.id]).length;
+  return [done, tier.challenges.length];
+}
+function firstUnlockedLockedTier(){
+  for(const t of TIERS){
+    if(t.comingSoon) continue;
+    if(!tierComplete(t)) return t.id;
+  }
+  return TIERS.filter(t=>!t.comingSoon).slice(-1)[0].id;
+}
+
+function showToast(msg){
+  const elx = document.getElementById('toast');
+  if(!elx) return;
+  elx.textContent = msg;
+  elx.classList.add('show');
+  setTimeout(()=>elx.classList.remove('show'), 2200);
+}
+
+function awardXp(amount){
+  state.xp = Math.max(0, state.xp + amount);
+  syncToCloud();
+}
+function awardBadge(key){
+  if(!state.badges.includes(key)){
+    state.badges.push(key);
+    showToast(`${BADGE_DEFS[key].icon} Badge unlocked: ${BADGE_DEFS[key].name}`);
+    syncToCloud();
+  }
+}
+
+/* ============================== SQL ENGINE ============================== */
+let SQL = null;
+async function initEngine(){
+  SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+  for(const key of Object.keys(DATABASES)){
+    const db = new SQL.Database();
+    db.run(DATABASES[key].schemaSql);
+    state.dbInstances[key] = db;
+  }
+  state.sqlJsLoaded = true;
+}
+
+function normalizeRow(row){
+  return row.map(cell=>{
+    if(typeof cell === 'number') return Math.round(cell*100)/100;
+    return String(cell).trim();
+  });
+}
+function runAndGrade(userSql, challenge, dbKey){
+  const db = state.dbInstances[dbKey];
+  let userRes, expRes;
+  try{
+    userRes = db.exec(userSql);
+  }catch(e){
+    return { ok:false, error:e.message, columns:[], rows:[] };
+  }
+  try{
+    expRes = db.exec(challenge.solution);
+  }catch(e){
+    return { ok:false, error:'Internal grading error', columns:[], rows:[] };
+  }
+  const userCols = userRes[0]?.columns || [];
+  const userRows = (userRes[0]?.values || []).map(normalizeRow);
+  const expRows = (expRes[0]?.values || []).map(normalizeRow);
+
+  let normUser = userRows.map(r=>JSON.stringify(r));
+  let normExp = expRows.map(r=>JSON.stringify(r));
+  if(!challenge.orderMatters){
+    normUser = normUser.slice().sort();
+    normExp = normExp.slice().sort();
+  }
+  const colCountMatch = userRows.length===0 || expRows.length===0 || userRows[0].length===expRows[0].length;
+  const ok = colCountMatch && JSON.stringify(normUser)===JSON.stringify(normExp);
+
+  return { ok, columns:userCols, rows:userRows.slice(0,50), rowCount:userRows.length, expectedRowCount:expRows.length };
+}
+
+/* ============================== CLOUD SYNC (Firebase) ============================== */
+let fb = { app:null, db:null, ready:false };
+async function initFirebase(){
+  if(!FIREBASE_READY) return;
+  try{
+    const appMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
+    const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    fb.app = appMod.initializeApp(FIREBASE_CONFIG);
+    fb.db = fsMod.getFirestore(fb.app);
+    fb.fs = fsMod;
+    fb.ready = true;
+    state.firebaseLive = true;
+    listenLeaderboard();
+  }catch(e){
+    console.warn('Firebase unavailable in this preview environment, running in local mode.', e);
+    fb.ready = false;
+    state.firebaseLive = false;
+  }
+  render();
+}
+let syncTimeout=null;
+function syncToCloud(){
+  if(fb.ready && state.playerName){
+    clearTimeout(syncTimeout);
+    syncTimeout = setTimeout(async ()=>{
+      try{
+        const { doc, setDoc } = fb.fs;
+        await setDoc(doc(fb.db,'players',state.playerName), {
+          name:state.playerName, xp:state.xp, level:levelFromXp(state.xp),
+          title:titleForLevel(levelFromXp(state.xp)), badges:state.badges,
+          updatedAt: Date.now(),
+        });
+      }catch(e){ console.warn('sync failed', e); }
+    }, 600);
+  }
+}
+function listenLeaderboard(){
+  if(!fb.ready) return;
+  const { collection, onSnapshot, query, orderBy } = fb.fs;
+  const q = query(collection(fb.db,'players'), orderBy('xp','desc'));
+  onSnapshot(q, snap=>{
+    state.leaderboard = snap.docs.map(d=>d.data());
+    if(state.view==='leaderboard') render();
+  });
+}
+async function loadExistingPlayer(name){
+  if(!fb.ready) return null;
+  try{
+    const { doc, getDoc } = fb.fs;
+    const snap = await getDoc(doc(fb.db,'players',name));
+    if(snap.exists()) return snap.data();
+  }catch(e){ console.warn(e); }
+  return null;
+}
+
+/* ============================== RENDER ============================== */
+function renderTopbar(){
+  const level = levelFromXp(state.xp);
+  const title = titleForLevel(level);
+  const inLevel = state.xp - xpForLevel(level);
+  const pct = Math.min(100, inLevel);
+  return `
+    <div class="topbar">
+      <div class="level-gem">${level}</div>
+      <div class="player-info">
+        <div class="player-name-row">
+          <span class="player-name">${state.playerName||'Player'}</span>
+          <span class="conn-dot ${state.firebaseLive?'live':'local'}" title="${state.firebaseLive?'Live sync':'Local mode'}"></span>
+        </div>
+        <div class="player-title">${title}</div>
+        <div class="xp-track"><div class="xp-fill" style="width:${pct}%"></div></div>
+        <div class="xp-label">${inLevel} / 100 XP to next level &middot; ${state.xp} total</div>
+      </div>
+    </div>
+    ${!state.firebaseLive ? `<div class="banner local">🔌 Local mode — connect Firebase to sync &amp; compete live with friends</div>` : `<div class="banner live">🟢 Live — synced with the leaderboard</div>`}
+  `;
+}
+
+function renderTabs(){
+  return `
+    <div class="tabs">
+      <button class="tab-btn ${state.view==='map'||state.view==='tier'||state.view==='challenge'?'active':''}" onclick="goMap()">🗺️ Quest Map</button>
+      <button class="tab-btn ${state.view==='leaderboard'?'active':''}" onclick="goLeaderboard()">🏆 Leaderboard</button>
+    </div>
+  `;
+}
+
+function renderMap(){
+  const currentId = firstUnlockedLockedTier();
+  let html = `<div class="tier-path">`;
+  for(const t of TIERS){
+    const complete = !t.comingSoon && tierComplete(t);
+    const isCurrent = !t.comingSoon && t.id===currentId && !complete;
+    const cls = t.comingSoon ? 'locked' : (complete?'complete':(isCurrent?'current':''));
+    const [done,total] = t.comingSoon ? [0,0] : tierProgress(t);
+    html += `
+      <div class="tier-node ${cls}" ${t.comingSoon?'':`onclick="openTier(${t.id})"`}>
+        <div class="tier-dot">${complete?'✓':t.icon}</div>
+        <div class="tier-head">
+          <div>
+            <div class="tier-title">${t.title}</div>
+            <div class="tier-sub">${t.blurb}</div>
+            ${t.comingSoon ? `<div class="tier-locked-tag">🔒 Coming soon</div>` : `<div class="tier-progress">${done} / ${total} quests cleared</div>`}
+          </div>
+        </div>
+      </div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function renderTier(){
+  const tier = TIERS.find(t=>t.id===state.activeTierId);
+  let html = `<div class="back-link" onclick="goMap()">← Quest Map</div>`;
+  html += `<div class="panel"><div class="panel-title">${tier.icon} ${tier.title}</div><div class="prompt-text">${tier.blurb} · Database: <b>${DATABASES[tier.db].name}</b></div></div>`;
+  for(const c of tier.challenges){
+    const solved = state.completed[c.id];
+    html += `
+      <div class="chal-card ${solved?'solved':''}" onclick="openChallenge('${c.id}')">
+        <div class="chal-check">${solved?'✓':''}</div>
+        <div class="chal-card-body">
+          <div class="chal-card-title">${c.title}</div>
+          <div class="chal-card-xp">+${c.xp} XP</div>
+        </div>
+      </div>`;
+  }
+  return html;
+}
+
+function renderSchema(tier){
+  if(!state.schemaOpen) return `<div class="schema-toggle" onclick="toggleSchema()">▸ View schema</div>`;
+  let html = `<div class="schema-toggle" onclick="toggleSchema()">▾ Hide schema</div><div class="schema-table">`;
+  for(const t of DATABASES[tier.db].tables){
+    html += `<div class="schema-table-name">${t.name}</div><div class="schema-cols">${t.cols}</div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+const CHIP_SNIPPETS = ['SELECT','FROM','WHERE','GROUP BY','ORDER BY','HAVING','LIMIT','*',"'value'"];
+
+function renderChallenge(){
+  const tier = TIERS.find(t=>t.id===state.activeTierId);
+  const c = tier.challenges.find(c=>c.id===state.activeChallenge);
+  const hintsUsed = state.hintsUsedFor[c.id]||0;
+  let html = `<div class="back-link" onclick="openTier(${tier.id})">← ${tier.title}</div>`;
+  html += `<div class="panel">
+      <div class="panel-title">${c.title}</div>
+      <div class="prompt-text">${c.prompt}</div>
+      ${renderSchema(tier)}
+    </div>`;
+
+  html += `<div class="panel">
+      <div class="chips">${CHIP_SNIPPETS.map(s=>`<span class="chip" onclick="insertChip('${s.replace(/'/g,"\\'")}')">${s}</span>`).join('')}</div>
+      <textarea id="editor" spellcheck="false" placeholder="Write your SQL here...">${state.draftSql||''}</textarea>
+      <div class="editor-actions">
+        <button class="btn btn-run" onclick="runQuery()">▶ Run Query</button>
+        <button class="btn btn-hint" onclick="useHint()">💡 Hint (${hintsUsed}/${c.hints.length})</button>
+      </div>
+    </div>`;
+
+  if(state.lastResult){
+    const r = state.lastResult;
+    html += `<div class="panel result-box">`;
+    if(r.error){
+      html += `<div class="feedback bad">❌ SQL error: ${r.error}</div>`;
+    } else if(r.ok){
+      html += `<div class="feedback ok">✅ Correct! Nicely done.</div>`;
+    } else {
+      html += `<div class="feedback bad">❌ Not quite — got ${r.rowCount} row(s), expected ${r.expectedRowCount}. Check your logic and try again.</div>`;
+    }
+    if(r.columns && r.columns.length){
+      html += `<div class="res-table-wrap"><table class="res-table"><thead><tr>${r.columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+      for(const row of r.rows){ html += `<tr>${row.map(v=>`<td>${v}</td>`).join('')}</tr>`; }
+      html += `</tbody></table></div>`;
+    }
+    html += `</div>`;
+  }
+
+  if(state.activeHint){
+    html += `<div class="hint-box">💡 ${state.activeHint}</div>`;
+  }
+
+  if(state.lastResult && state.lastResult.ok){
+    html += `<button class="btn next-btn" onclick="nextChallenge()">Continue →</button>`;
+  }
+
+  return html;
+}
+
+function renderLeaderboard(){
+  let html = `<div class="panel"><div class="panel-title">🏆 Leaderboard</div>`;
+  if(!state.firebaseLive){
+    html += `<div class="prompt-text" style="color:var(--text-muted)">Connect Firebase to see a live, shared leaderboard with friends. For now, here's just you:</div>`;
+  }
+  html += `</div>`;
+  const list = state.firebaseLive ? state.leaderboard : [{name:state.playerName, xp:state.xp, level:levelFromXp(state.xp), title:titleForLevel(levelFromXp(state.xp)), badges:state.badges}];
+  list.forEach((p,i)=>{
+    const mine = p.name===state.playerName;
+    html += `
+      <div class="lb-row">
+        <div class="lb-rank">${i+1}</div>
+        <div>
+          <div class="lb-name">${p.name}${mine?'<span class="you-tag">YOU</span>':''}</div>
+          <div class="lb-sub">${p.title||titleForLevel(p.level)} · Lvl ${p.level} · ${(p.badges||[]).length} badges</div>
+        </div>
+        <div class="lb-xp">${p.xp} XP</div>
+      </div>`;
+  });
+  return html;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  if(!state.playerName){
+    app.innerHTML = `
+      <div class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-title">⚔️ SQL Quest</div>
+          <div class="modal-sub">Enter a name to begin your journey from SQL Novice to Grandmaster.</div>
+          <input id="nameInput" class="modal-input" placeholder="Your hero name" maxlength="20"/>
+          <button class="btn btn-run" style="width:100%" onclick="startGame()">Begin Quest</button>
+        </div>
+      </div>`;
+    document.getElementById('nameInput').focus();
+    document.getElementById('nameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') startGame(); });
+    return;
+  }
+  if(!state.sqlJsLoaded){
+    app.innerHTML = `<div style="text-align:center;padding:60px 0;color:var(--text-muted);font-family:var(--font-mono);">Loading SQL engine…</div>`;
+    return;
+  }
+  let body = '';
+  if(state.view==='leaderboard') body = renderLeaderboard();
+  else if(state.view==='tier') body = renderTier();
+  else if(state.view==='challenge') body = renderChallenge();
+  else body = renderMap();
+
+  app.innerHTML = `
+    ${renderTopbar()}
+    ${renderTabs()}
+    ${body}
+    <div class="toast" id="toast"></div>
+  `;
+  const ed = document.getElementById('editor');
+  if(ed){
+    ed.addEventListener('input', ()=>{ state.draftSql = ed.value; });
+    if(state.focusEditor){ ed.focus(); state.focusEditor=false; }
+  }
+}
+
+/* ============================== ACTIONS ============================== */
+async function startGame(){
+  const name = document.getElementById('nameInput').value.trim();
+  if(!name) return;
+  state.playerName = name;
+  render();
+  if(fb.ready){
+    const existing = await loadExistingPlayer(name);
+    if(existing){
+      state.xp = existing.xp||0;
+      state.badges = existing.badges||[];
+    }
+  }
+  render();
+}
+function goMap(){ state.view='map'; state.lastResult=null; render(); }
+function goLeaderboard(){ state.view='leaderboard'; render(); }
+function openTier(id){
+  const tier = TIERS.find(t=>t.id===id);
+  if(tier.comingSoon) return;
+  state.activeTierId=id; state.view='tier'; render();
+}
+function openChallenge(cid){
+  state.activeChallenge=cid; state.view='challenge';
+  state.lastResult=null; state.activeHint=null; state.draftSql='';
+  state.schemaOpen=false; state.focusEditor=true;
+  render();
+}
+function toggleSchema(){ state.schemaOpen=!state.schemaOpen; render(); }
+function insertChip(text){
+  const ed = document.getElementById('editor');
+  if(!ed) return;
+  const start = ed.selectionStart, end = ed.selectionEnd;
+  const val = ed.value;
+  ed.value = val.slice(0,start) + text + ' ' + val.slice(end);
+  state.draftSql = ed.value;
+  const pos = start + text.length + 1;
+  ed.focus(); ed.setSelectionRange(pos,pos);
+}
+function runQuery(){
+  const tier = TIERS.find(t=>t.id===state.activeTierId);
+  const c = tier.challenges.find(c=>c.id===state.activeChallenge);
+  const ed = document.getElementById('editor');
+  const sql = (ed.value||'').trim();
+  if(!sql) return;
+  const result = runAndGrade(sql, c, tier.db);
+  state.lastResult = result;
+  state.activeHint = null;
+
+  if(result.ok){
+    if(!state.completed[c.id]){
+      state.completed[c.id] = true;
+      awardXp(c.xp);
+      if(Object.keys(state.completed).length===1) awardBadge('first_blood');
+      if((state.hintsUsedFor[c.id]||0)===0) awardBadge('no_hints');
+      if((state.failCountFor[c.id]||0)>=3) awardBadge('comeback');
+      if(tier.id===1 && tierComplete(tier)) awardBadge('tier1_complete');
+      if(tier.id===2 && tierComplete(tier)) awardBadge('tier2_complete');
+    }
+  } else {
+    state.failCountFor[c.id] = (state.failCountFor[c.id]||0)+1;
+  }
+  render();
+}
+function useHint(){
+  const tier = TIERS.find(t=>t.id===state.activeTierId);
+  const c = tier.challenges.find(c=>c.id===state.activeChallenge);
+  const used = state.hintsUsedFor[c.id]||0;
+  if(used>=c.hints.length) return;
+  state.hintsUsedFor[c.id] = used+1;
+  state.activeHint = c.hints[used];
+  if(used===0) awardXp(-5);
+  render();
+}
+function nextChallenge(){
+  const tier = TIERS.find(t=>t.id===state.activeTierId);
+  const idx = tier.challenges.findIndex(c=>c.id===state.activeChallenge);
+  if(idx < tier.challenges.length-1){
+    openChallenge(tier.challenges[idx+1].id);
+  } else {
+    openTier(tier.id);
+  }
+}
+
+/* ============================== BOOT ============================== */
+(async function boot(){
+  render();
+  await initEngine();
+  render();
+  await initFirebase();
+})();
+</script>
+</body>
+</html>
